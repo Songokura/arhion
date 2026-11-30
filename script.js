@@ -48,7 +48,7 @@
   $$('[data-i18n-alt]').forEach(function (el) { RU[el.getAttribute('data-i18n-alt')] = el.getAttribute('alt'); });
   $$('[data-i18n-aria]').forEach(function (el) { RU[el.getAttribute('data-i18n-aria')] = el.getAttribute('aria-label'); });
   var RUWA = w.SITE_RU_WA || {}; for (var k in RUWA) RU[k] = RUWA[k];
-  var RUX = { 'st.concept': 'Концепция', 'st.agreed': 'Концепция согласована', 'st.built': 'Концепция бюро, объект построен', 'ar.read': 'Читать', 'pf.similar': 'Обсудить похожий проект' };
+  var RUX = { 'st.concept': 'Концепция', 'st.agreed': 'Концепция согласована', 'st.built': 'Концепция бюро, объект построен', 'ar.read': 'Читать', 'pf.similar': 'Обсудить похожий проект', 'ar.min': 'мин чтения', 'ar.copied': 'Ссылка скопирована' };
   for (k in RUX) if (!(k in RU)) RU[k] = RUX[k];
   function dict() { return lang === 'ru' ? RU : (w['SITE_' + lang.toUpperCase()] || RU); }
   function tr(key) { var v = dict()[key]; return v == null ? (RU[key] || '') : v; }
@@ -357,17 +357,48 @@
   function col(r, name) { var suf = lang === 'kk' ? ' KZ' : lang === 'en' ? ' EN' : ''; return (suf && r[name + suf]) || r[name] || ''; }
   var STK = { 'Концепция': 'st.concept', 'Концепция согласована': 'st.agreed', 'Объект построен': 'st.built' };
   function md(t) {
-    /* мини-разметка: ## заголовок, - список, > врезка, **жирное**; остальное экранируется */
-    var out = [], list = null;
-    var inl = function (s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
-    var flush = function () { if (list) { out.push('<ul>' + list.join('') + '</ul>'); list = null; } };
-    t.split('\n').forEach(function (ln) {
+    /* разметка статьи: ## и ### заголовки, - список, 1. шаги, > врезка, | таблица |, = цифра | подпись,
+       ![подпись](assets/...), [текст](адрес), **жирное**; остальное экранируется */
+    var out = [], blk = null, n = 0, first = true;
+    var url = function (u) { u = u.trim(); return /^(https?:|mailto:|tel:|#)/.test(u) ? u : BASE + u.replace(/^\/+/, ''); };
+    var inl = function (s) {
+      return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, tx, u) {
+        u = url(u.replace(/&amp;/g, '&')); var ext = /^https?:/.test(u) && u.indexOf(BASE) !== 0;
+        return '<a href="' + esc(u) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>' + tx + '</a>';
+      });
+    };
+    var cells = function (ln) { return ln.replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); }); };
+    var flush = function () {
+      if (!blk) return;
+      var k = blk.k, it = blk.it;
+      if (k === 'ul') out.push('<ul class="a-ul">' + it.map(function (x) { return '<li>' + inl(x) + '</li>'; }).join('') + '</ul>');
+      else if (k === 'ol') out.push('<ol class="a-ol">' + it.map(function (x, i) { return '<li><span class="a-n">' + (i < 9 ? '0' : '') + (i + 1) + '</span><span class="a-t">' + inl(x) + '</span></li>'; }).join('') + '</ol>');
+      else if (k === 'q') out.push('<aside class="a-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5v.5"/></svg><div>' + it.map(function (x) { return '<p>' + inl(x) + '</p>'; }).join('') + '</div></aside>');
+      else if (k === 'num') out.push('<div class="a-nums" style="--c:' + Math.min(it.length, 4) + '">' + it.map(function (x) { var c = x.split('|'); return '<div class="a-num"><b>' + inl(c[0].trim()) + '</b><span>' + inl((c[1] || '').trim()) + '</span></div>'; }).join('') + '</div>');
+      else if (k === 'tb') {
+        var rows = it.filter(function (r) { return !/^\|?\s*:?-{2,}/.test(r); }).map(cells), h = rows.shift() || [];
+        out.push('<div class="a-tbw" tabindex="0"><table class="a-tb"><thead><tr>' + h.map(function (c) { return '<th scope="col">' + inl(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return i ? '<td>' + inl(c) + '</td>' : '<th scope="row">' + inl(c) + '</th>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+      }
+      blk = null;
+    };
+    var push = function (k, v) { if (!blk || blk.k !== k) { flush(); blk = { k: k, it: [] }; } blk.it.push(v); };
+    String(t || '').split('\n').forEach(function (ln) {
       ln = ln.trim(); if (!ln) { flush(); return; }
-      if (/^-\s+/.test(ln)) { (list = list || []).push('<li>' + inl(ln.replace(/^-\s+/, '')) + '</li>'); return; }
+      if (/^-\s+/.test(ln)) return push('ul', ln.replace(/^-\s+/, ''));
+      if (/^\d+[.)]\s+/.test(ln)) return push('ol', ln.replace(/^\d+[.)]\s+/, ''));
+      if (/^>\s*/.test(ln)) return push('q', ln.replace(/^>\s*/, ''));
+      if (/^=\s+/.test(ln)) return push('num', ln.replace(/^=\s+/, ''));
+      if (/^\|/.test(ln)) return push('tb', ln);
       flush();
-      if (/^##\s+/.test(ln)) out.push('<h2>' + inl(ln.replace(/^##\s+/, '')) + '</h2>');
-      else if (/^>\s*/.test(ln)) out.push('<blockquote>' + inl(ln.replace(/^>\s*/, '')) + '</blockquote>');
-      else out.push('<p>' + inl(ln) + '</p>');
+      var m;
+      if ((m = ln.match(/^###\s+(.+)/))) out.push('<h3>' + inl(m[1]) + '</h3>');
+      else if ((m = ln.match(/^##\s+(.+)/))) { n++; out.push('<h2 id="s-' + n + '">' + inl(m[1]) + '</h2>'); }
+      else if ((m = ln.match(/^!\[([^\]]*)\]\(([^)\s]+)\)/))) {
+        var src = url(m[2]), sm = src.replace(/-(1600|1920)\.webp$/, '-800.webp');
+        out.push('<figure class="a-fig"><div class="ph"><img src="' + esc(src) + '"' + (sm !== src ? ' srcset="' + esc(sm) + ' 800w, ' + esc(src) + ' 1600w" sizes="(min-width:1100px) 780px, 92vw"' : '') + ' alt="' + esc(m[1]) + '" loading="lazy" decoding="async"></div>' + (m[1] ? '<figcaption>' + inl(m[1]) + '</figcaption>' : '') + '</figure>');
+      }
+      else { out.push('<p' + (first ? ' class="a-in"' : '') + '>' + inl(ln) + '</p>'); first = false; }
     });
     flush();
     return out.join('');
@@ -390,6 +421,45 @@
       '<div class="ph in">' + (sm ? '<img src="' + esc(sm) + '" alt="' + esc(col(r, 'Название')) + '" loading="lazy" decoding="async">' : '') + '<i class="ticks"></i></div>' +
       '<h3 class="pcard-n">' + esc(col(r, 'Название')) + '</h3><p class="meta">' + mt + '</p></button>';
   }
+  /* оглавление, время чтения, полоса прочтения статьи */
+  var artTocObs = null;
+  function artDone(txt) {
+    var words = String(txt || '').split(/\s+/).filter(function (x) { return /[0-9A-Za-zА-Яа-яЁё]/.test(x); }).length;
+    var mn = $('#artMin'); if (mn) mn.textContent = Math.max(1, Math.ceil(words / 160)) + ' ' + tr('ar.min');
+    var hs = $$('#artB h2'), toc = $('#artToc'), tl = $('#artTocL');
+    if (!toc) return;
+    toc.hidden = hs.length < 2;
+    tl.innerHTML = hs.map(function (h) { return '<li><a href="#' + h.id + '">' + esc(h.textContent) + '</a></li>'; }).join('');
+    if (w.matchMedia('(max-width:1099px)').matches) toc.open = false;
+    if (artTocObs) artTocObs.disconnect();
+    if ('IntersectionObserver' in w && hs.length) {
+      var links = $$('a', tl), on = function (id) { links.forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === '#' + id); }); };
+      artTocObs = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { if (e.isIntersecting) on(e.target.id); });
+      }, { rootMargin: '-15% 0px -70% 0px' });
+      hs.forEach(function (h) { artTocObs.observe(h); });
+      on(hs[0].id);
+    }
+  }
+  (function () {
+    var bar = $('#artProg'), body = $('#artB'); if (!bar || !body) return;
+    var tick = false, upd = function () {
+      tick = false; var r = body.getBoundingClientRect(), vh = w.innerHeight;
+      var p = Math.min(1, Math.max(0, (vh * 0.35 - r.top) / Math.max(1, r.height - vh * 0.3)));
+      bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+    };
+    w.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(upd); } }, { passive: true });
+    w.addEventListener('resize', upd); upd();
+    var sh = $('#artShare');
+    if (sh) sh.addEventListener('click', function () {
+      var lb = $('span', sh), done = function () { lb.textContent = tr('ar.copied'); setTimeout(function () { lb.textContent = tr('ar.share'); }, 2000); };
+      if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(done, function () {}); else done();
+    });
+    d.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('#artTocL a'); if (!a) return;
+      if (w.matchMedia('(max-width:1099px)').matches) $('#artToc').open = false;
+    });
+  })();
   var SH = w.SHEETS || {};
   function openHash() {
     var h = decodeURIComponent(location.hash.slice(1)); if (!h) return;
@@ -427,12 +497,13 @@
       if (artB) {
         var r = rows.filter(function (x) { return x['Адрес'] === id; })[0];
         $('#artNo').hidden = !!r;
-        if (!r) { artB.innerHTML = ''; $('#artH').textContent = ''; return; }
+        if (!r) { artB.innerHTML = ''; $('#artH').textContent = tr('ar.notfound'); $('#artNo').hidden = true; $('#artEnd').hidden = true; return; }
         d.title = col(r, 'Заголовок') + ' | ARHION';
         $('#artDate').textContent = r['Дата']; $('#artH').textContent = col(r, 'Заголовок'); $('#artL').textContent = col(r, 'Описание');
         var cov = pimg(r['Обложка'], true), cv = $('#artCov'); if (cov && !/^https?:/.test(cov)) cov = BASE + cov;
         cv.hidden = !cov; cv.innerHTML = cov ? '<img src="' + esc(cov) + '" alt="' + esc(col(r, 'Заголовок')) + '" decoding="async">' : ''; cv.classList.add('in');
         artB.innerHTML = md(col(r, 'Текст'));
+        artDone(col(r, 'Текст'));
       }
     };
     arDraw();
