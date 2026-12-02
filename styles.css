@@ -804,3 +804,18 @@ html.pt-on.pt-out .pt{clip-path:inset(0 0 100% 0);transition:clip-path .55s cubi
 }
 @media (max-width:599px){.art-meta{gap:10px 14px}.art-meta span+span::before{display:none}}
 @media (min-width:768px){.hero-img img[src*="k3__1_ai"]{object-position:50% 22%}}
+/* Дизайн: смена кадров интерьеров (Qasiet + ЖК ИСМА) */
+.gal.dzs{display:block;position:relative;overflow:hidden;border-radius:var(--r);background:var(--bg2);box-shadow:inset 0 0 0 1px var(--line2)}
+.dz-s{position:absolute;inset:0;display:flex;gap:6px;width:100%;height:100%;padding:0;cursor:zoom-in;opacity:0;visibility:hidden;transition:opacity .9s var(--ease),visibility 0s .9s}
+.dz-s.is-on{opacity:1;visibility:visible;transition:opacity .9s var(--ease),visibility 0s}
+.dz-ph{position:relative;flex:1 1 0;min-width:0;overflow:hidden}
+.dz-ph img{width:100%;height:100%;object-fit:cover;transform:scale(1.04);transition:transform 6s linear}
+.dz-s.is-on .dz-ph img{transform:none}
+.dz-cap{position:absolute;left:16px;bottom:16px;padding:7px 12px;border-radius:999px;background:rgba(21,26,27,.72);color:var(--text);font-size:11px;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
+.dz-nav{position:absolute;right:14px;bottom:12px;z-index:2;display:flex;align-items:center;gap:8px;padding:4px;border-radius:999px;background:rgba(21,26,27,.72)}
+.dz-n{min-width:44px;text-align:center;font-size:12px;letter-spacing:.06em;color:var(--text);font-variant-numeric:tabular-nums}
+.dz-b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:var(--text);border:1px solid rgba(233,236,234,.25);transition:border-color var(--t1),background var(--t1)}
+.dz-b:hover{border-color:var(--acc);background:rgba(104,143,75,.18)}
+.dz-b .arr{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.4}
+@media (max-width:599px){.dz-cap{left:10px;bottom:62px;font-size:10px}.dz-nav{right:10px;bottom:10px}.dz-b{width:36px;height:36px}}
+@media (prefers-reduced-motion:reduce){.dz-s,.dz-s.is-on{transition:none}.dz-ph img{transition:none;transform:none}}

@@ -561,6 +561,24 @@
   try { want = new URLSearchParams(w.location.search).get('lang') || localStorage.getItem('arhion-lang'); } catch (e) {}
   var fontsReady = (d.fonts && d.fonts.ready) ? d.fonts.ready : Promise.resolve();
   fontsReady.then(function () { if (want && want !== 'ru') setLang(want, false); else split(false); if (HAS) ScrollTrigger.refresh(); });
+
+  /* Дизайн: смена кадров, стрелки, автопрокрутка в зоне видимости */
+  $$('.dzs').forEach(function (box) {
+    var sl = $$('.dz-s', box), n = $('.dz-n', box), i = 0, tm = null, vis = false, hold = false;
+    function go(k) {
+      sl[i].classList.remove('is-on'); sl[i].setAttribute('tabindex', '-1');
+      i = (k + sl.length) % sl.length;
+      sl[i].classList.add('is-on'); sl[i].removeAttribute('tabindex');
+      n.textContent = (i + 1) + ' / ' + sl.length;
+    }
+    function run() { clearInterval(tm); tm = null; if (!RM && vis && !hold) tm = setInterval(function () { go(i + 1); }, 4500); }
+    $$('.dz-b', box).forEach(function (b) { b.addEventListener('click', function () { go(i + Number(b.getAttribute('data-dz'))); run(); }); });
+    box.addEventListener('mouseenter', function () { hold = true; run(); });
+    box.addEventListener('mouseleave', function () { hold = false; run(); });
+    box.addEventListener('focusin', function () { hold = true; run(); });
+    box.addEventListener('focusout', function () { hold = false; run(); });
+    if ('IntersectionObserver' in w) new IntersectionObserver(function (e) { vis = e[0].isIntersecting; run(); }, { threshold: .35 }).observe(box);
+  });
   w.addEventListener('load', function () {
     if (HAS) ScrollTrigger.refresh();
     if (location.hash && !coGrid) { var el = d.getElementById(location.hash.slice(1)); if (el) setTimeout(function () { goTo(el); }, 60); }
