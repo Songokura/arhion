@@ -803,3 +803,4 @@ html.pt-on.pt-out .pt{clip-path:inset(0 0 100% 0);transition:clip-path .55s cubi
   .art-end-b .btn{flex:1 1 100%}
 }
 @media (max-width:599px){.art-meta{gap:10px 14px}.art-meta span+span::before{display:none}}
+@media (min-width:768px){.hero-img img[src*="k3__1_ai"]{object-position:50% 22%}}
